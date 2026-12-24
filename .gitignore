@@ -3,3 +3,6 @@
 
 # Raw dataset (too large for git)
 SBAnational.csv
+
+# Python cache
+__pycache__/
