@@ -154,3 +154,23 @@ for name, pipe in models.items():
 names = pipe_xgb.named_steps["prep"].get_feature_names_out()
 imps = pipe_xgb.named_steps["model"].feature_importances_
 print(pd.Series(imps, index=names).sort_values(ascending=False).head(10))
+
+# Do odd terms (not whole years) default far more often? u
+whole_years = X["TermInMonths"] % 12 == 0
+print(y.groupby(whole_years).agg(["mean", "size"]))
+
+def test_auc(nums, train, test):
+    prep = ColumnTransformer([("num", num_pipe, nums), ("cat", cat_pipe, cat_cols)])
+    p = Pipeline([("prep", prep),
+                  ("model", XGBClassifier(n_estimators=100, random_state=42))])
+    p.fit(X.loc[train], y.loc[train])
+    return round(roc_auc_score(y.loc[test], p.predict_proba(X.loc[test])[:, 1]), 3)
+
+no_term = [c for c in num_cols if c != "TermInMonths"]
+cutoff = X["ApprovalFY"].quantile(0.8)
+old = X.index[X["ApprovalFY"] < cutoff]
+new = X.index[X["ApprovalFY"] >= cutoff]
+
+print("Random split, no term:", test_auc(no_term, X_train.index, X_test.index))
+print("Time split, with term:", test_auc(num_cols, old, new))
+print("Time split, no term:  ", test_auc(no_term, old, new))
