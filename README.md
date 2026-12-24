@@ -1,17 +1,25 @@
 # SBA Loan Default Predictor
 
-Predicts the chance that an SBA 7(a) loan is charged off, using an XGBoost model trained on
-~291k completed loans approved in fiscal years 1991–1999. Trained on 1991–1997 and tested
-on 1998–1999, it reaches an AUC of 0.634. The 10% of test loans it ranks riskiest default
-25.6% of the time, against 13.8% overall.
+Predicts the chance that an SBA 7(a) loan is charged off. The app lets you choose among
+three models, each trained on ~291k completed loans approved in fiscal years 1991–1999.
+Logistic Regression also shows which inputs raised or lowered a loan's risk, so a lender
+can explain a decision.
+
+Each model was trained on 1991–1997 loans and tested on 1998–1999 loans (13.8% of which defaulted):
+
+| Model | Test AUC | Riskiest 10% defaulted |
+|---|---|---|
+| Logistic Regression | 0.581 | 24.5% |
+| Random Forest | 0.637 | 25.9% |
+| XGBoost | 0.634 | 25.6% |
 
 ## Files
 | File | Purpose |
 |---|---|
-| `app.py` | Streamlit app (loads the saved model) |
-| `features.py` | Shared cleaning, feature engineering and model pipeline |
-| `train.py` | Trains the model and writes `model/` (run locally) |
-| `model/` | Trained model + dropdown options/metrics (committed) |
+| `app.py` | Streamlit app (loads the saved models) |
+| `features.py` | Shared cleaning, feature engineering, model pipelines and the Logistic Regression explanation |
+| `train.py` | Trains all three models and writes `model/` (run locally) |
+| `model/` | Trained models + dropdown options/metrics (committed) |
 | `loan_predictor.py` | Original exploration script comparing LR / RF / XGBoost |
 
 ## Run locally

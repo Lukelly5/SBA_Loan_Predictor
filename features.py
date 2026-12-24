@@ -3,9 +3,12 @@
 Used by train.py (to fit the model) and app.py (to turn a user's form input
 into the same features the model was trained on).
 """
+import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 from xgboost import XGBClassifier
@@ -46,7 +49,44 @@ def add_features(df):
     return df
 
 
-def build_pipeline():
+MODELS = {
+    "logistic_regression": "Logistic Regression",
+    "random_forest": "Random Forest",
+    "xgboost": "XGBoost",
+}
+
+# plain-English names for the inputs, used to explain logistic regression predictions
+LABELS = {
+    "GrossApproval": "Loan amount",
+    "SBAGuaranteedApproval": "SBA-guaranteed amount",
+    "JobsSupported": "Jobs supported",
+    "is_franchise": "Franchise",
+    "guarantee_pct": "Share guaranteed by SBA",
+    "BorrState": "Borrower state",
+    "BankState": "Bank state",
+    "ProcessingMethod": "Processing method",
+    "BusinessAge": "Business age",
+    "naics_sector": "Industry sector",
+    "bank": "Lender's track record",
+    "naics_code": "Industry's track record",
+    "zip3": "Area's track record (ZIP)",
+}
+
+
+def make_model(name):
+    if name == "logistic_regression":
+        return LogisticRegression(max_iter=2000)
+    if name == "random_forest":
+        return RandomForestClassifier(n_estimators=100, min_samples_leaf=20,
+                                      random_state=42, n_jobs=-1)
+    if name == "xgboost":
+        return XGBClassifier(n_estimators=400, max_depth=5, learning_rate=0.05,
+                             subsample=0.8, colsample_bytree=0.5,
+                             min_child_weight=20, reg_lambda=5, random_state=42)
+    raise ValueError(f"unknown model: {name}")
+
+
+def build_pipeline(name="xgboost"):
     cat_pipe = Pipeline([
         ("impute", SimpleImputer(strategy="constant", fill_value="Unknown")),
         ("onehot", OneHotEncoder(handle_unknown="ignore")),
@@ -60,9 +100,28 @@ def build_pipeline():
         ("cat", cat_pipe, CAT_COLS),
         ("rate", TargetEncoder(target_type="binary", random_state=42), RATE_COLS),
     ])
-    return Pipeline([
-        ("prep", preprocess),
-        ("model", XGBClassifier(n_estimators=400, max_depth=5, learning_rate=0.05,
-                                subsample=0.8, colsample_bytree=0.5,
-                                min_child_weight=20, reg_lambda=5, random_state=42)),
-    ])
+    return Pipeline([("prep", preprocess), ("model", make_model(name))])
+
+
+def input_groups(pipe):
+    """For each transformed column, which original input it came from."""
+    prep = pipe.named_steps["prep"]
+    onehot = prep.named_transformers_["cat"].named_steps["onehot"]
+    groups = list(NUM_COLS)
+    for col, cats in zip(CAT_COLS, onehot.categories_):
+        groups += [col] * len(cats)
+    return groups + list(RATE_COLS)
+
+
+def explain_logistic(pipe, X_row, avg_transformed):
+    """Split a logistic regression prediction into one contribution per input.
+
+    log-odds(loan) - log-odds(average loan) = sum of coef * (x - average x),
+    so the contributions add up exactly to how far this loan is from average.
+    Positive = raises default risk, negative = lowers it.
+    """
+    x = pipe.named_steps["prep"].transform(X_row)
+    x = x.toarray()[0] if hasattr(x, "toarray") else np.asarray(x)[0]
+    coef = pipe.named_steps["model"].coef_[0]
+    contrib = pd.Series(coef * (x - avg_transformed)).groupby(input_groups(pipe)).sum()
+    return contrib.rename(index=LABELS).sort_values(key=abs, ascending=False)

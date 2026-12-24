@@ -1,9 +1,21 @@
 {
  "base_rate": 0.12105286629229287,
  "n_loans": 291509,
- "test_auc": 0.634,
- "test_top10_default_rate": 0.256043956043956,
  "test_default_rate": 0.13779651937420162,
+ "metrics": {
+  "logistic_regression": {
+   "test_auc": 0.581,
+   "test_top10_default_rate": 0.24478021978021977
+  },
+  "random_forest": {
+   "test_auc": 0.637,
+   "test_top10_default_rate": 0.25851648351648354
+  },
+  "xgboost": {
+   "test_auc": 0.634,
+   "test_top10_default_rate": 0.256043956043956
+  }
+ },
  "states": [
   "  ",
   "AK",
